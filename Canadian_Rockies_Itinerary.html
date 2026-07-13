@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canadian Rockies Family Trip — Jul 13–20</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root{
+    --spruce:#1F3A2E;
+    --spruce-dark:#122019;
+    --glacier:#3E7C93;
+    --glacier-light:#DCEAEE;
+    --parchment:#F2ECDD;
+    --paper:#FBF8F0;
+    --granite:#5B564C;
+    --ink:#1C1B17;
+    --clay:#A85736;
+    --gold:#C99A3C;
+    --line:#D9D0BA;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--parchment);
+    color:var(--ink);
+    font-family:'Public Sans', sans-serif;
+    line-height:1.5;
+  }
+  h1,h2,h3,.display{ font-family:'Fraunces', serif; }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+
+  /* ---------- topo background ---------- */
+  .topo{
+    position:fixed; inset:0; z-index:-1; opacity:.35; pointer-events:none;
+    background-image:
+      repeating-radial-gradient(circle at 15% 20%, transparent 0, transparent 26px, rgba(31,58,46,.06) 27px, transparent 28px, transparent 54px),
+      repeating-radial-gradient(circle at 85% 75%, transparent 0, transparent 34px, rgba(62,124,147,.07) 35px, transparent 36px, transparent 70px);
+    background-color:var(--parchment);
+  }
+
+  /* ---------- hero ---------- */
+  header.hero{
+    background:linear-gradient(180deg, var(--spruce) 0%, var(--spruce-dark) 100%);
+    color:var(--paper);
+    padding:64px 24px 40px;
+    text-align:center;
+    position:relative;
+    overflow:hidden;
+  }
+  header.hero::after{
+    content:"";
+    position:absolute; left:0; right:0; bottom:0; height:40px;
+    background:var(--paper);
+    clip-path:polygon(0 100%, 4% 40%, 9% 80%, 15% 30%, 22% 70%, 29% 20%, 37% 65%, 45% 15%, 53% 60%, 61% 25%, 69% 70%, 77% 20%, 85% 65%, 93% 30%, 100% 55%, 100% 100%);
+  }
+  header.hero .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:.18em; text-transform:uppercase; font-size:12px;
+    color:var(--gold); margin-bottom:14px;
+  }
+  header.hero h1{
+    font-size:clamp(32px,5vw,54px); margin:0 0 10px; font-weight:600; letter-spacing:-.01em;
+  }
+  header.hero p.sub{ color:#CFE0D6; font-size:16px; margin:0 auto 26px; max-width:560px; }
+  .stat-row{ display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin-bottom:30px;}
+  .stat{
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.16);
+    border-radius:10px; padding:10px 18px; min-width:110px;
+  }
+  .stat b{ display:block; font-family:'Fraunces',serif; font-size:22px; color:var(--paper);}
+  .stat span{ font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#B9CDBF;}
+
+  /* ---------- day nav ---------- */
+  nav.daynav{
+    position:sticky; top:0; z-index:50;
+    background:var(--paper);
+    border-bottom:1px solid var(--line);
+    display:flex; overflow-x:auto; gap:2px; padding:8px 12px;
+  }
+  nav.daynav a{
+    flex:0 0 auto; text-decoration:none; color:var(--granite);
+    font-family:'IBM Plex Mono', monospace; font-size:12px;
+    padding:8px 12px; border-radius:8px; white-space:nowrap;
+  }
+  nav.daynav a:hover{ background:var(--glacier-light); color:var(--spruce);}
+  nav.daynav a b{ color:var(--clay); margin-right:5px; }
+
+  main{ max-width:920px; margin:0 auto; padding:36px 20px 80px; }
+
+  /* ---------- essentials panel ---------- */
+  .essentials{
+    background:var(--paper); border:1px solid var(--line); border-radius:var(--radius);
+    padding:26px 26px 22px; margin-bottom:44px;
+    box-shadow:0 1px 0 rgba(0,0,0,.02);
+  }
+  .essentials h2{ margin:0 0 14px; font-size:22px; }
+  .essentials ul{ margin:0; padding-left:20px; }
+  .essentials li{ margin-bottom:8px; }
+  .essentials .flags{ display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .flag{
+    font-family:'IBM Plex Mono',monospace; font-size:11.5px; letter-spacing:.02em;
+    background:var(--glacier-light); color:var(--spruce); padding:6px 10px; border-radius:7px;
+    border:1px solid rgba(62,124,147,.25);
+  }
+  .flag.warn{ background:#F6E4D8; color:var(--clay); border-color:rgba(168,87,54,.28); }
+
+  /* ---------- day card ---------- */
+  .day-card{
+    position:relative;
+    margin-bottom:56px;
+    padding-left:52px;
+  }
+  .day-card::before{ /* connecting spine */
+    content:"";
+    position:absolute; left:19px; top:6px; bottom:-56px; width:2px;
+    background:repeating-linear-gradient(to bottom, var(--glacier) 0 6px, transparent 6px 12px);
+  }
+  .day-card:last-child::before{ display:none; }
+  .day-marker{
+    position:absolute; left:0; top:0;
+    width:40px; height:40px; border-radius:50%;
+    background:var(--spruce); color:var(--paper);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Fraunces',serif; font-weight:600; font-size:16px;
+    border:3px solid var(--paper); box-shadow:0 0 0 2px var(--spruce);
+  }
+  .day-head{ margin-bottom:14px; }
+  .day-head .date{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--clay); text-transform:uppercase; letter-spacing:.08em;}
+  .day-head h2{ font-size:26px; margin:4px 0 4px; }
+  .day-head .route{ color:var(--granite); font-size:14.5px; }
+  .day-note{
+    background:#F6E4D8; border-left:3px solid var(--clay); padding:10px 14px;
+    font-size:13.5px; border-radius:0 8px 8px 0; margin:12px 0; color:#5b3a26;
+  }
+
+  .day-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px; }
+  @media (max-width:680px){ .day-grid{ grid-template-columns:1fr; } }
+
+  /* weather box */
+  .weather-box{
+    background:var(--spruce); color:var(--paper); border-radius:var(--radius);
+    padding:16px 18px; display:flex; flex-direction:column; gap:8px; min-height:118px;
+  }
+  .weather-box .wb-top{ display:flex; justify-content:space-between; align-items:flex-start;}
+  .weather-box .temps{ font-family:'Fraunces',serif; font-size:28px; line-height:1;}
+  .weather-box .temps small{ font-family:'IBM Plex Mono',monospace; font-size:13px; color:#AFC9BC; margin-left:6px;}
+  .weather-box .cond{ font-size:13px; color:#CFE0D6; }
+  .weather-box .precip{ font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--gold); }
+  .weather-box .wb-loading{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:#AFC9BC; }
+
+  /* wear box */
+  .wear-box{
+    background:var(--paper); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px 18px;
+  }
+  .wear-box .label{ font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--granite); margin-bottom:8px; display:block;}
+  .chip-row{ display:flex; flex-wrap:wrap; gap:6px; }
+  .chip{
+    font-size:12.5px; background:var(--glacier-light); color:var(--spruce);
+    padding:5px 9px; border-radius:20px; border:1px solid rgba(62,124,147,.2);
+  }
+
+  /* map */
+  .map-wrap{ margin-bottom:18px; }
+  .leaflet-map{ height:260px; border-radius:var(--radius); border:1px solid var(--line); }
+  .map-caption{ font-size:11.5px; color:var(--granite); margin-top:6px; font-family:'IBM Plex Mono',monospace;}
+
+  /* schedule */
+  ol.schedule{ list-style:none; margin:0; padding:0; border-top:1px solid var(--line); }
+  ol.schedule li{
+    display:grid; grid-template-columns:76px 1fr; gap:14px;
+    padding:10px 0; border-bottom:1px solid var(--line); font-size:14.5px;
+  }
+  ol.schedule li .time{ font-family:'IBM Plex Mono',monospace; color:var(--clay); font-size:13px; padding-top:1px;}
+  ol.schedule li .desc b{ color:var(--spruce); }
+  ol.schedule li .desc .note{ display:block; color:var(--granite); font-size:12.5px; margin-top:2px;}
+
+  footer{
+    background:var(--spruce-dark); color:#CFE0D6; padding:40px 20px 60px; text-align:center; font-size:13.5px;
+  }
+  footer h3{ color:var(--paper); font-size:18px; margin-bottom:10px;}
+  footer ul{ list-style:none; padding:0; margin:0 auto; max-width:520px; text-align:left; }
+  footer li{ margin-bottom:8px; padding-left:18px; position:relative; }
+  footer li::before{ content:"—"; position:absolute; left:0; color:var(--gold); }
+
+  @media (prefers-reduced-motion: reduce){ html{ scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+
+<div class="topo"></div>
+
+<header class="hero">
+  <div class="eyebrow">Jasper · Icefields Parkway · Yoho · Canmore · Banff</div>
+  <h1>Canadian Rockies Family Trip</h1>
+  <p class="sub">July 13–20, 2026 · Dad, Mom, Sister, and you — joined by your boyfriend for the Canmore weekend</p>
+  <div class="stat-row">
+    <div class="stat"><b>8</b><span>Days</span></div>
+    <div class="stat"><b>4</b><span>Hotels</span></div>
+    <div class="stat"><b>3</b><span>National Parks</span></div>
+    <div class="stat"><b>2</b><span>Closures Rerouted</span></div>
+  </div>
+</header>
+
+<nav class="daynav" id="daynav"></nav>
+
+<main>
+
+  <section class="essentials">
+    <h2>Before you go</h2>
+    <ul>
+      <li><b>Columbia Icefield Skywalk + Ice Explorer</b> — book a Jul 16 midday slot now.</li>
+      <li><b>Moraine Lake shuttle</b> — target a 7–9am window for Jul 17. 60% of seats release 8am MT exactly 48 hrs out (Jul 15 for you).</li>
+      <li><b>Maligne Lake Spirit Island cruise</b> — booked for Jul 14, ~11:45am.</li>
+      <li><b>Jasper SkyTram</b> — aim for the first gondola on Jul 15.</li>
+      <li><b>Park admission is free</b> Jun 19–Sep 7, 2026 (Canada Strong Pass) — but Lake Louise parking, attraction tickets, and hot springs still cost extra.</li>
+    </ul>
+    <div class="flags">
+      <span class="flag warn">⚠ Maligne Canyon closed all 2026 season</span>
+      <span class="flag warn">⚠ Cavell Road closed all 2026 season</span>
+      <span class="flag">🦵 Dad's hip — steep hikes removed, flat routes throughout</span>
+      <span class="flag">🚌 Boyfriend's Flixbus — Banff, Jul 17 5:10pm arrival / Jul 19 8:30pm departure</span>
+    </div>
+  </section>
+
+  <!-- DAY CARDS INSERTED BY JS-FRIENDLY STATIC MARKUP BELOW -->
+  <div id="days-root"></div>
+
+</main>
+
+<footer>
+  <h3>Non-negotiables to lock in this week</h3>
+  <ul>
+    <li>Columbia Icefield Skywalk/Glacier Adventure ticket — Jul 16, ~1pm slot</li>
+    <li>Moraine Lake shuttle — book now, or 8am MT Jul 15 for the next release</li>
+    <li>Maligne Lake Spirit Island cruise — Jul 14, ~11:45am</li>
+    <li>Lake Louise lakeshore parking permit (separate from the shuttle reservation)</li>
+  </ul>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* ============================================================
+   DATA
+   ============================================================ */
+const DAYS = [
+  {
+    id:"day1", num:1, date:"2026-07-13", dow:"Mon", title:"Calgary → Jasper",
+    route:"Icefields Parkway (Hwy 1 → Hwy 93) · 4h37 drive",
+    weatherLoc:{lat:52.8815, lon:-118.0788, label:"Jasper", gc:"https://weather.gc.ca/en/location/index.html?coords=52.871,-118.093"},
+    weather:{tmax:22, tmin:4, precip:0, cond:"Sunny", icon:"☀️", confirmed:true},
+    tags:[],
+    note:null,
+    stops:[
+      {name:"Crowfoot Glacier Viewpoint", lat:51.6630, lon:-116.4386},
+      {name:"Bow Lake", lat:51.6713, lon:-116.4600},
+      {name:"Peyto Lake Viewpoint", lat:51.7171, lon:-116.5076},
+      {name:"The Crimson (hotel)", lat:52.8815, lon:-118.0788},
+      {name:"Lake Annette", lat:52.9016, lon:-118.0483},
+      {name:"Lake Edith", lat:52.9060, lon:-118.0442}
+    ],
+    schedule:[
+      ["11:00am","Depart Calgary. Route: Icefields Parkway, 4h37 drive."],
+      ["12:45pm","<b>Crowfoot Glacier Viewpoint</b> — quick roadside stop (10 min)."],
+      ["1:00pm","<b>Bow Lake</b> — 15 min shoreline walk."],
+      ["1:45pm","<b>Peyto Lake Viewpoint</b> — 20 min, short walk to the overlook."],
+      ["2:15pm","Quick grab-and-go lunch stop en route (30 min) — later start, so keep this brief."],
+      ["4:45pm","Arrive Jasper. Check bags at <b>The Crimson</b> (check-in 4pm, should be ready)."],
+      ["5:00pm","Check into The Crimson."],
+      ["5:30pm","<b>Lake Annette + Lake Edith</b> loop walk — flat, 30 min.<span class='note'>Shortened to fit the later start.</span>"],
+      ["6:15pm","Walk downtown Jasper — Connaught Drive."],
+      ["7:00pm","Dinner in townsite."]
+    ]
+  },
+  {
+    id:"day2", num:2, date:"2026-07-14", dow:"Tue", title:"Jasper — Maligne Valley",
+    route:"Jasper ⇄ Maligne Lake · ~1h15 each way",
+    weatherLoc:{lat:52.8815, lon:-118.0788, label:"Jasper", gc:"https://weather.gc.ca/en/location/index.html?coords=52.871,-118.093"},
+    weather:{tmax:25, tmin:8, precip:30, cond:"Sunny", icon:"☀️", confirmed:true},
+    tags:[],
+    note:"Maligne Canyon is closed for the entire 2026 season (wildfire rehabilitation) — removed from this plan.",
+    stops:[
+      {name:"Maligne Lookout", lat:52.9186, lon:-118.0029},
+      {name:"Maligne Lake", lat:52.6654, lon:-117.5345},
+      {name:"Old Fort Point", lat:52.8693, lon:-118.0727}
+    ],
+    schedule:[
+      ["8:00am","Depart Jasper for Maligne Lake (1h15 drive)."],
+      ["8:30am","<b>Maligne Lookout</b> — quick roadside stop (10 min), still open."],
+      ["9:45am","Arrive <b>Maligne Lake</b> — free time on the shoreline / canoe rental before your cruise."],
+      ["11:45am","<b>Spirit Island boat cruise</b> (1.5 hrs) — booked in advance, don't be late."],
+      ["1:30pm","Lunch at Maligne Lake chalet."],
+      ["2:30pm","Drive back toward Jasper."],
+      ["3:30pm","<b>Old Fort Point</b> hike — 1 hr, viewpoint over the Athabasca River."],
+      ["5:00pm","Back at hotel, downtime."],
+      ["7:00pm","Dinner in Jasper."]
+    ]
+  },
+  {
+    id:"day3", num:3, date:"2026-07-15", dow:"Wed", title:"Jasper — SkyTram, Miette, Pyramid & Patricia Lakes",
+    route:"Jasper loop + Miette Hot Springs (45 min each way)",
+    weatherLoc:{lat:52.8815, lon:-118.0788, label:"Jasper", gc:"https://weather.gc.ca/en/location/index.html?coords=52.871,-118.093"},
+    weather:{tmax:21, tmin:8, precip:60, cond:"Chance of showers", icon:"🌦️", confirmed:true},
+    tags:["water"],
+    note:"Cavell Road (access to Mount Edith Cavell) is also closed for the entire 2026 season — removed from this plan, replaced with Miette Hot Springs.",
+    stops:[
+      {name:"Jasper SkyTram", lat:52.8507, lon:-118.1231},
+      {name:"Miette Hot Springs", lat:53.1303, lon:-117.7698},
+      {name:"Pyramid Lake", lat:52.9235, lon:-118.0989},
+      {name:"Patricia Lake", lat:52.9040, lon:-118.1012}
+    ],
+    schedule:[
+      ["7:30am","Depart hotel for Jasper SkyTram (5 min drive)."],
+      ["8:00am","First gondola up Whistlers Mountain — ride up, summit walk, ride down. 1.5–2 hrs."],
+      ["10:00am","Drive to Miette Hot Springs (45 min)."],
+      ["10:45am","<b>Miette Hot Springs</b> soak (1.5 hrs) — flat access, easy for everyone."],
+      ["12:30pm","Lunch at the Miette snack bar, or drive back and eat in Jasper."],
+      ["2:00pm","<b>Pyramid Lake</b> — canoe/kayak rental, 1 hr on the water."],
+      ["3:15pm","<b>Patricia Lake</b> — short flat walk (30 min)."],
+      ["4:00pm","Back to hotel, rest."],
+      ["7:00pm","Dinner in Jasper — last night here."]
+    ]
+  },
+  {
+    id:"day4", num:4, date:"2026-07-16", dow:"Thu", title:"Jasper → The Crossing",
+    route:"Icefields Parkway southbound · via Columbia Icefield",
+    weatherLoc:{lat:51.9743, lon:-116.7464, label:"Jasper → Icefield corridor", gc:"https://weather.gc.ca/en/location/index.html?coords=52.871,-118.093"},
+    weather:{tmax:24, tmin:9, precip:30, cond:"Mix of sun and cloud", icon:"⛅", confirmed:true, extra:"Expect it noticeably colder and windier right at the Columbia Icefield itself — bring a real jacket for the Skywalk."},
+    tags:[],
+    note:null,
+    stops:[
+      {name:"Athabasca Falls", lat:52.6644, lon:-117.8838},
+      {name:"Sunwapta Falls", lat:52.5323, lon:-117.6451},
+      {name:"Tangle Creek Falls", lat:52.2673, lon:-117.2865},
+      {name:"Columbia Icefield Discovery Centre", lat:52.2131, lon:-117.2241},
+      {name:"The Crossing Resort", lat:51.9743, lon:-116.7464}
+    ],
+    schedule:[
+      ["9:30am","Check out of The Crimson."],
+      ["10:00am","Depart Jasper south on the Icefields Parkway."],
+      ["10:30am","<b>Athabasca Falls</b> — 20 min stop."],
+      ["11:15am","<b>Sunwapta Falls</b> — 15 min stop."],
+      ["11:45am","<b>Tangle Creek Falls</b> — 10 min roadside stop."],
+      ["12:15pm","Arrive Columbia Icefield Discovery Centre — quick grab-and-go lunch before your slot."],
+      ["1:00pm","<b>Columbia Icefield Skywalk + Ice Explorer</b> tour (2.5–3 hrs) — anchor activity of the day."],
+      ["4:00pm","Depart Discovery Centre."],
+      ["4:35pm","Arrive The Crossing Resort, check in."],
+      ["6:30pm","Dinner on-site (only option in the area)."]
+    ]
+  },
+  {
+    id:"day5", num:5, date:"2026-07-17", dow:"Fri", title:"The Crossing → Canmore",
+    route:"via Moraine Lake, Lake Louise, Yoho, Banff pickup",
+    weatherLoc:{lat:51.0884, lon:-115.3479, label:"Lake Louise/Banff corridor", gc:"https://weather.gc.ca/en/location/index.html?coords=51.179,-115.569"},
+    weather:{tmax:27, tmin:9, precip:0, cond:"Sunny", icon:"☀️", confirmed:true},
+    tags:["water"],
+    note:"Boyfriend's Flixbus arrives Banff (Parking Lot behind Mount Royal Hotel) at 5:10pm — Banff is directly on your route home, so you'll swing through and grab him.",
+    stops:[
+      {name:"Lake Louise Park and Ride", lat:51.4412, lon:-116.1622},
+      {name:"Moraine Lake", lat:51.3217, lon:-116.1860},
+      {name:"Lake Louise Lakeshore", lat:51.4177, lon:-116.2169},
+      {name:"Natural Bridge (Yoho)", lat:51.3810, lon:-116.5337},
+      {name:"Emerald Lake", lat:51.4434, lon:-116.5308},
+      {name:"Takakkaw Falls", lat:51.5001, lon:-116.4741},
+      {name:"Mount Royal Hotel (Banff)", lat:51.1762, lon:-115.5706},
+      {name:"Canmore", lat:51.0884, lon:-115.3479}
+    ],
+    schedule:[
+      ["7:30am","Check out of The Crossing."],
+      ["8:45am","Arrive Lake Louise Park and Ride."],
+      ["9:00am","Board pre-booked Parks Canada shuttle, first stop Moraine Lake."],
+      ["9:30am","<b>Moraine Lake</b> — Rockpile Trail viewpoint (30 min)."],
+      ["10:00am","Free Lake Connector shuttle to Lake Louise."],
+      ["10:20am","<b>Lake Louise</b> lakeshore walk (25 min, flat)."],
+      ["10:45am","Shuttle back to the Park and Ride, retrieve car."],
+      ["11:15am","Drive to Yoho National Park / Field, BC (25 min)."],
+      ["11:40am","<b>Natural Bridge</b> — 15 min, flat, easy."],
+      ["12:00pm","Lunch in Field or at Emerald Lake."],
+      ["12:45pm","<b>Emerald Lake</b> — flat lakeshore walk or canoe rental (45 min)."],
+      ["1:30pm","<b>Takakkaw Falls</b> — 25 min stop, one of Canada's tallest waterfalls."],
+      ["2:00pm","Depart Yoho, drive toward Banff (~1h45)."],
+      ["3:45pm","Buffer/free time in Banff — cushion in case Yoho ran long."],
+      ["5:10pm","<b>Pick up boyfriend</b> at the Mount Royal Hotel parking lot, Banff."],
+      ["5:35pm","Drive to Canmore (25 min)."],
+      ["6:00pm","Arrive Canmore, check into Airbnb."],
+      ["7:00pm","Group dinner in downtown Canmore (Main Street)."]
+    ]
+  },
+  {
+    id:"day6", num:6, date:"2026-07-18", dow:"Sat", title:"Canmore + Banff, Full Group",
+    route:"Canmore loop → Banff",
+    weatherLoc:{lat:51.1793, lon:-115.5701, label:"Banff", gc:"https://weather.gc.ca/en/location/index.html?coords=51.179,-115.569"},
+    weather:{tmax:23, tmin:8, precip:20, cond:"Seasonal average (mostly sunny)", icon:"🌤️", confirmed:false},
+    tags:["water"],
+    note:null,
+    stops:[
+      {name:"Grassi Lakes", lat:51.0727, lon:-115.4058},
+      {name:"Banff Gondola", lat:51.1479, lon:-115.5555},
+      {name:"Lake Minnewanka", lat:51.2641, lon:-115.3746},
+      {name:"Banff Upper Hot Springs", lat:51.1508, lon:-115.5609}
+    ],
+    schedule:[
+      ["8:00am","Depart for Grassi Lakes trailhead."],
+      ["8:15am","<b>Grassi Lakes</b> — lower fire-road route (not the steep quarry trail), gentle grade, 1–1.5 hrs."],
+      ["10:00am","Back at cars, drive into Canmore, quick shower/change."],
+      ["11:00am","Lunch in Canmore."],
+      ["12:00pm","Drive to Banff (25 min)."],
+      ["12:30pm","<b>Banff Gondola</b> up Sulphur Mountain — flat summit boardwalk, 1.5 hrs."],
+      ["2:15pm","<b>Lake Minnewanka</b> — flat lakeshore path."],
+      ["3:30pm","<b>Banff Upper Hot Springs</b> — soak, 1–1.5 hrs."],
+      ["6:00pm","Dinner on Banff Ave."],
+      ["7:30pm","Drive back to Canmore for the night."]
+    ]
+  },
+  {
+    id:"day7", num:7, date:"2026-07-19", dow:"Sun", title:"Canmore → Banff",
+    route:"Canmore → Banff",
+    weatherLoc:{lat:51.1793, lon:-115.5701, label:"Banff", gc:"https://weather.gc.ca/en/location/index.html?coords=51.179,-115.569"},
+    weather:{tmax:23, tmin:8, precip:20, cond:"Seasonal average (mostly sunny)", icon:"🌤️", confirmed:false},
+    tags:[],
+    note:"Boyfriend's Flixbus departs Banff (Mount Royal Hotel lot) at 8:30pm — he stays with the group the whole day.",
+    stops:[
+      {name:"Policeman's Creek Boardwalk", lat:51.0959, lon:-115.3617},
+      {name:"Brewster Mountain Lodge", lat:51.1767, lon:-115.5721},
+      {name:"Bow Falls", lat:51.1680, lon:-115.5615},
+      {name:"Surprise Corner", lat:51.1673, lon:-115.5592},
+      {name:"Cave and Basin", lat:51.1691, lon:-115.5915},
+      {name:"Mount Royal Hotel (Banff)", lat:51.1762, lon:-115.5706}
+    ],
+    schedule:[
+      ["8:00am","<b>Policeman's Creek</b> boardwalk walk in Canmore (30–40 min, flat)."],
+      ["9:00am","Breakfast/coffee on Main Street, Canmore."],
+      ["10:00am","Check out of Airbnb."],
+      ["10:30am","Drive to Banff (25 min)."],
+      ["11:00am","Check bags at Brewster Mountain Lodge (check-in 4pm)."],
+      ["11:30am","Lunch in Banff."],
+      ["12:30pm","<b>Bow Falls</b> — 20 min walk, flat."],
+      ["1:15pm","<b>Surprise Corner</b> / Hoodoos viewpoint — 30 min, flat."],
+      ["2:00pm","<b>Cave and Basin</b> National Historic Site — 1 hr."],
+      ["3:15pm","Free time / shopping on Banff Ave."],
+      ["4:00pm","Check into Brewster Mountain Lodge."],
+      ["6:00pm","Dinner in Banff — earlier sit-down since boyfriend needs the 8:30pm bus."],
+      ["7:45pm","Walk/drive boyfriend to Mount Royal Hotel parking lot."],
+      ["8:30pm","Boyfriend departs on Flixbus to Calgary."]
+    ]
+  },
+  {
+    id:"day8", num:8, date:"2026-07-20", dow:"Mon", title:"Banff → Calgary",
+    route:"Bow Valley Parkway → Calgary · 1.5 hr drive",
+    weatherLoc:{lat:51.1793, lon:-115.5701, label:"Banff", gc:"https://weather.gc.ca/en/location/index.html?coords=51.179,-115.569"},
+    weather:{tmax:22, tmin:8, precip:20, cond:"Seasonal average (mostly sunny)", icon:"🌤️", confirmed:false},
+    tags:[],
+    note:null,
+    stops:[
+      {name:"Johnston Canyon", lat:51.2455, lon:-115.8399},
+      {name:"Calgary", lat:51.0447, lon:-114.0719}
+    ],
+    schedule:[
+      ["7:00am","Depart for Johnston Canyon (25 min) — go early to beat the tour buses."],
+      ["7:30am","<b>Johnston Canyon</b> — Lower Falls (20 min) then Upper Falls (1 hr round trip total)."],
+      ["9:00am","Back in Banff, check out of Brewster Mountain Lodge."],
+      ["9:30am","Quick last walk on Banff Ave / coffee."],
+      ["10:15am","Depart Banff for Calgary (1.5 hr drive)."],
+      ["11:45am","Arrive Calgary."]
+    ]
+  }
+];
+
+/* ============================================================
+   WEATHER-CODE → LABEL / ICON
+   ============================================================ */
+const WCODE = {
+  0:["Clear sky","☀️"],1:["Mostly clear","🌤️"],2:["Partly cloudy","⛅"],3:["Overcast","☁️"],
+  45:["Fog","🌫️"],48:["Freezing fog","🌫️"],
+  51:["Light drizzle","🌦️"],53:["Drizzle","🌦️"],55:["Heavy drizzle","🌧️"],
+  61:["Light rain","🌦️"],63:["Rain","🌧️"],65:["Heavy rain","🌧️"],
+  71:["Light snow","🌨️"],73:["Snow","🌨️"],75:["Heavy snow","❄️"],
+  80:["Rain showers","🌦️"],81:["Rain showers","🌧️"],82:["Violent showers","⛈️"],
+  95:["Thunderstorm","⛈️"],96:["Thunderstorm + hail","⛈️"],99:["Thunderstorm + hail","⛈️"]
+};
+
+function wearChips(tmax, tmin, precip, tags){
+  const chips = [];
+  if (tmin !== null){
+    if (tmin < 3) chips.push("🧥 Insulated layer for early morning");
+    else if (tmin < 9) chips.push("🧥 Fleece for mornings/evenings");
+  }
+  if (tmax !== null){
+    if (tmax >= 24) chips.push("👕 T-shirt weather midday");
+    else if (tmax >= 17) chips.push("👕 Light layers midday");
+    else chips.push("🧣 Keep a mid-layer on all day");
+  }
+  if (precip !== null){
+    if (precip >= 45) chips.push("🌧️ Pack a rain shell");
+    else if (precip >= 20) chips.push("☂️ Light rain jacket just in case");
+  }
+  chips.push("🥾 Sturdy hiking shoes");
+  chips.push("🧴 Sunscreen + sunglasses");
+  if (tags.includes("water")) chips.push("🩱 Swimsuit + towel");
+  return chips;
+}
+
+/* ============================================================
+   BUILD DAY NAV + DAY CARDS
+   ============================================================ */
+const daynav = document.getElementById("daynav");
+const root = document.getElementById("days-root");
+
+DAYS.forEach(d => {
+  const a = document.createElement("a");
+  a.href = "#" + d.id;
+  a.innerHTML = "<b>" + String(d.num).padStart(2,"0") + "</b>" + d.dow;
+  daynav.appendChild(a);
+
+  const card = document.createElement("article");
+  card.className = "day-card";
+  card.id = d.id;
+
+  const noteHtml = d.note ? `<div class="day-note">⚠ ${d.note}</div>` : "";
+
+  card.innerHTML = `
+    <div class="day-marker">${String(d.num).padStart(2,"0")}</div>
+    <div class="day-head">
+      <div class="date mono">${d.dow}, ${d.date}</div>
+      <h2>${d.title}</h2>
+      <div class="route">${d.route}</div>
+    </div>
+    ${noteHtml}
+    <div class="day-grid">
+      <div class="weather-box" data-weather="${d.id}">
+        <div class="wb-loading">Fetching forecast…</div>
+      </div>
+      <div class="wear-box" data-wear="${d.id}">
+        <span class="label">What to wear</span>
+        <div class="chip-row"><span class="chip">Loading…</span></div>
+      </div>
+    </div>
+    <div class="map-wrap">
+      <div class="leaflet-map" id="map-${d.id}"></div>
+      <div class="map-caption">Dotted line shows stop order, not the actual driving route.</div>
+    </div>
+    <ol class="schedule">
+      ${d.schedule.map(([t,desc]) => `<li><div class="time">${t}</div><div class="desc">${desc}</div></li>`).join("")}
+    </ol>
+  `;
+  root.appendChild(card);
+});
+
+/* ============================================================
+   MAPS
+   ============================================================ */
+DAYS.forEach(d => {
+  const map = L.map("map-" + d.id, { scrollWheelZoom:false });
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 17
+  }).addTo(map);
+
+  const latlngs = [];
+  d.stops.forEach((s, i) => {
+    const icon = L.divIcon({
+      className: "",
+      html: `<div style="background:#1F3A2E;color:#FBF8F0;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;border:2px solid #FBF8F0;box-shadow:0 1px 3px rgba(0,0,0,.3);">${i+1}</div>`,
+      iconSize:[24,24], iconAnchor:[12,12]
+    });
+    L.marker([s.lat, s.lon], {icon}).addTo(map).bindPopup(`<b>${i+1}. ${s.name}</b>`);
+    latlngs.push([s.lat, s.lon]);
+  });
+
+  if (latlngs.length > 1){
+    L.polyline(latlngs, { color:"#A85736", weight:2, dashArray:"4 7", opacity:.8 }).addTo(map);
+  }
+  if (latlngs.length){
+    map.fitBounds(latlngs, { padding:[28,28] });
+  }
+});
+
+/* ============================================================
+   WEATHER — baked in from Environment Canada, checked Jul 12, 2026.
+   Artifact sandboxes block live third-party fetch() calls, so this
+   page ships with the most recent real forecast instead of a dead
+   "loading" spinner. Days beyond EC's ~7-day forecast window are
+   clearly marked as seasonal estimates with a live link to verify.
+   ============================================================ */
+DAYS.forEach(d => {
+  const box = document.querySelector(`[data-weather="${d.id}"]`);
+  const wearBox = document.querySelector(`[data-wear="${d.id}"] .chip-row`);
+  const w = d.weather;
+
+  box.innerHTML = `
+    <div class="wb-top">
+      <div>
+        <div class="cond">${d.weatherLoc.label} · ${w.cond} ${w.icon}</div>
+        <div class="temps">${w.tmax}°<small>/ ${w.tmin}° C</small></div>
+      </div>
+    </div>
+    <div class="precip">☔ ${w.precip}% chance of precip</div>
+    ${w.confirmed
+      ? `<div class="wb-loading">✓ Environment Canada forecast, checked Jul 12</div>`
+      : `<div class="wb-loading">~ Seasonal estimate — not yet forecast. <a href="${d.weatherLoc.gc}" target="_blank" style="color:#F0D9A8;">Check live forecast →</a></div>`
+    }
+    ${w.extra ? `<div class="wb-loading">${w.extra}</div>` : ""}
+  `;
+
+  wearBox.innerHTML = wearChips(w.tmax, w.tmin, w.precip, d.tags)
+    .map(c => `<span class="chip">${c}</span>`).join("");
+});
+</script>
+</body>
+</html>
